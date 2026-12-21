@@ -217,6 +217,30 @@ async def dawn_init_blog_db():
         )
     """)
 
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS admins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            password_version INTEGER DEFAULT 1,
+            is_initial INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            last_login_at TEXT DEFAULT ''
+        )
+    """)
+
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS admin_login_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT DEFAULT '',
+            ip TEXT DEFAULT '',
+            user_agent TEXT DEFAULT '',
+            ok INTEGER DEFAULT 0,
+            message TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
 
     nav_count = (await (await db.execute("SELECT COUNT(*) FROM nav_links")).fetchone())[0]
     if nav_count == 0:

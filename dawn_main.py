@@ -13,19 +13,47 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fasthtml.common import fast_app, serve
-from dawn_config import DAWN_PORT, dawn_site_name
+from fasthtml.core import Beforeware
+from dawn_config import DAWN_PORT, dawn_site_name, DAWN_SITE_BASE_URL
 from blog.dawn_factory import dawn_init_blog_db
+from services.dawn_admin_service import dawn_seed_admin, dawn_get_admin_pv
 from routes import dawn_frontend, admin, dawn_auth, dawn_docs
 
 Path("database").mkdir(exist_ok=True)
 Path("static/uploads/blog").mkdir(parents=True, exist_ok=True)
 
+# 会话签名密钥：未配置或使用弱默认值时回退到 .sesskey 自动生成的随机密钥
+_DAWN_SESSION_SECRET = os.environ.get("SESSION_SECRET") or ""
+if _DAWN_SESSION_SECRET in ("", "please-change-me", "dawncms-secret-change-me"):
+    _DAWN_SESSION_SECRET = None
+
+
+async def _dawn_admin_guard(request, session):
+    """/dadmin 统一守卫：未登录跳登录页；改密后旧版本会话强制重登"""
+    if not request.url.path.startswith("/dadmin"):
+        return None
+    admin_id = (session or {}).get("admin_id")
+    if not admin_id:
+        if session:
+            session.clear()  # 旧版 is_admin 会话一律重新登录
+        return RedirectResponse("/dadmin/login")
+    pv = await dawn_get_admin_pv(admin_id)
+    if pv is None or pv != session.get("admin_pv"):
+        session.clear()
+        return RedirectResponse("/dadmin/login?error=expired")
+    return None
+
+
 app, rt = fast_app(
-    secret_key=os.environ.get("SESSION_SECRET", "dawncms-secret-change-me"),
+    secret_key=_DAWN_SESSION_SECRET or None,
     static_path="static",
+    before=Beforeware(_dawn_admin_guard, skip=[r"/dadmin/login"]),
+    max_age=7 * 24 * 3600,
+    same_site="lax",
+    sess_https_only=DAWN_SITE_BASE_URL.startswith("https://"),
 )
 
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, RedirectResponse
 
 @app.get("/static/{fname:path}")
 async def _dawn_static_files(fname: str):
@@ -136,6 +164,7 @@ app.exception_handlers[500] = _dawn_500
 @app.on_event("startup")
 async def _dawn_startup():
     await dawn_init_blog_db()
+    await dawn_seed_admin()
     dawn_themes.dawn_migrate_page_width()
 
 

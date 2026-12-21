@@ -13,6 +13,7 @@ from pathlib import Path
 from fasthtml.common import *
 
 from dawn_config import dawn_site_name
+from services.dawn_admin_service import dawn_using_initial_password
 
 DAWN_LOCALE_DIR = Path(__file__).parent / "locales"
 _dawn_adm_locale_cache = {}
@@ -299,7 +300,15 @@ def _dawn_admin_shell(active: str, content, title: str = "", full: bool = False)
                         ),
                         cls="adm-topbar sticky top-0 z-40 px-8 py-3.5 flex items-center justify-between"
                     ),
-                    Div(content, cls="px-8 py-7"),
+                    Div(
+                        Div(
+                            Span("⚠️ 仍在使用初始管理密码，任何人拿到安装默认值都可进入后台。"),
+                            A("立即前往「安全」修改 →", href="/dadmin/security", cls="font-bold underline ml-2"),
+                            cls="mb-4 px-4 py-3 rounded-lg text-sm font-semibold bg-red-500/15 text-red-300 border border-red-500/30"
+                        ) if dawn_using_initial_password() else None,
+                        content,
+                        cls="px-8 py-7"
+                    ),
                     cls="ml-[228px] min-h-screen"
                 ),
             ),

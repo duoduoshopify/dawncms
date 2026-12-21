@@ -1,0 +1,100 @@
+# ============================================================
+# DawnCMS — 独立博客内容管理系统
+# Copyright (c) 2026 DawnCMS. All rights reserved.
+# ============================================================
+# routes/admin/security.py
+# 安全中心：修改管理密码（改密使其他会话失效）+ 登录审计日志
+
+from fasthtml.common import *
+
+from services.dawn_admin_service import (
+    dawn_change_admin_password, dawn_list_admin_logins, dawn_get_admin_pv,
+    DAWN_LOGIN_MAX_FAILS,
+)
+from .dawn_shell import (
+    _dawn_admin_shell, _dawn_require_admin, _dawn_msg, dawn_register_admin_page,
+    DAWN_INPUT, DAWN_LABEL, DAWN_BTN,
+)
+
+dawn_register_admin_page("站点", "security", "安全", "/dadmin/security", "🔒")
+
+_PWD_ERRORS = {
+    "mismatch": "两次输入的新密码不一致",
+    "short": "新密码至少 8 位",
+}
+
+
+def _dawn_password_card():
+    return Div(
+        H2("修改管理密码", cls="text-white font-bold text-sm mb-1"),
+        P("修改成功后，其他设备上的登录状态会立即失效。", cls="text-xs mb-4", style="color:var(--adm-faint)"),
+        Form(
+            Label("当前密码", cls=DAWN_LABEL),
+            Input(type="password", name="old_password", required=True, autocomplete="current-password", cls=DAWN_INPUT + " mb-3"),
+            Label("新密码（至少 8 位）", cls=DAWN_LABEL),
+            Input(type="password", name="new_password", required=True, minlength=8, autocomplete="new-password", cls=DAWN_INPUT + " mb-3"),
+            Label("确认新密码", cls=DAWN_LABEL),
+            Input(type="password", name="confirm_password", required=True, minlength=8, autocomplete="new-password", cls=DAWN_INPUT + " mb-4"),
+            Button("更新密码", type="submit", cls=DAWN_BTN),
+            method="post", action="/dadmin/security/password",
+        ),
+        cls="adm-card p-5"
+    )
+
+
+def _dawn_login_log_card(logs: list):
+    rows = [
+        Tr(
+            Td("✅" if log["ok"] else "⛔", cls="py-2 pr-3 text-xs"),
+            Td(log["username"] or "-", cls="py-2 pr-3 text-sm text-slate-200"),
+            Td(log["ip"] or "-", cls="py-2 pr-3 text-xs", style="color:var(--adm-dim)"),
+            Td(log["message"] or "", cls="py-2 pr-3 text-xs", style="color:var(--adm-dim)"),
+            Td(log["created_at"] or "", cls="py-2 pr-3 text-xs whitespace-nowrap", style="color:var(--adm-faint)"),
+            Td((log["user_agent"] or "")[:60], cls="py-2 text-[11px]", style="color:var(--adm-faint)"),
+            style="border-bottom:1px solid var(--adm-line)"
+        ) for log in logs
+    ]
+    body = Div("暂无登录记录", cls="py-3 text-sm", style="color:var(--adm-faint)") if not rows else Div(
+        Table(*rows, cls="w-full"), cls="overflow-x-auto")
+    return Div(
+        H2("登录日志", cls="text-white font-bold text-sm mb-1"),
+        P(f"最近 {len(logs)} 条。同一 IP 连续失败 {DAWN_LOGIN_MAX_FAILS} 次将锁定 15 分钟。",
+          cls="text-xs mb-4", style="color:var(--adm-faint)"),
+        body,
+        cls="adm-card p-5"
+    )
+
+
+def dawn_setup(app):
+    @app.get("/dadmin/security")
+    async def admin_security(session, ok: str = "", error: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        logs = await dawn_list_admin_logins(50)
+        msg = None
+        if ok:
+            msg = _dawn_msg("密码已更新，其他设备的登录已失效")
+        elif error:
+            msg = _dawn_msg(_PWD_ERRORS.get(error, error), ok=False)
+        content = Div(
+            msg,
+            Div(
+                _dawn_password_card(),
+                _dawn_login_log_card(logs),
+                cls="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
+            ),
+        )
+        return _dawn_admin_shell("security", content)
+
+    @app.post("/dadmin/security/password")
+    async def admin_change_password(session, old_password: str = "", new_password: str = "", confirm_password: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        if new_password != confirm_password:
+            return RedirectResponse("/dadmin/security?error=mismatch", status_code=303)
+        ok, msg, new_pv = await dawn_change_admin_password(session.get("admin_id", 0), old_password, new_password)
+        if not ok:
+            return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
+        # 当前会话同步新版本号，避免改密后自己被守卫踢出
+        session["admin_pv"] = new_pv or await dawn_get_admin_pv(session.get("admin_id", 0))
+        return RedirectResponse("/dadmin/security?ok=1", status_code=303)
