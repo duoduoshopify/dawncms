@@ -1,16 +1,27 @@
-MIT License
+MIT Non-Commercial License (MIT-NC)
 
 Copyright (c) 2026 DawnCMS
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, merge, publish, and distribute copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Non-Commercial Use Only. The Software, in whole or in part, may not be
+   used for any commercial purpose. "Commercial purpose" includes, without
+   limitation: selling, licensing, or renting the Software; using the
+   Software to provide a paid product or service; integrating the Software
+   into a product or service that is sold or monetized; or using the
+   Software on behalf of a for-profit organization as part of its commercial
+   offering. Use for personal blogs, learning, research, and non-profit
+   purposes is permitted.
+
+2. The above copyright notice and this permission notice shall be included
+   in all copies or substantial portions of the Software.
+
+3. Commercial licensing is available separately. For any commercial use,
+   please contact the copyright holder to obtain a commercial license.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -19,3 +30,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+-----------------------------------------------------------------------------
+中文说明（仅供参考，以英文原文为准）：
+
+本软件采用 MIT-NC（MIT 非商业）协议：
+- 允许：个人博客、学习、研究、非营利用途下的自由使用、修改和分发；
+- 禁止：将本软件整体或部分用于任何商业目的（包括但不限于出售、
+  付费服务、集成进盈利产品）；
+- 如需商业使用，请联系作者获取商业授权；
+- 使用或分发时须保留上述版权声明。

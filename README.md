@@ -2,7 +2,7 @@
 
 DawnCMS 独立博客系统（FastHTML + SQLite），可直接部署为任何网站的博客子站。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT-NC](https://img.shields.io/badge/License-MIT--NC-yellow.svg)](LICENSE)
 
 **[🌐 官网](https://dawncms.com/) · [👀 在线演示](https://dawncms.com/)**
 
@@ -98,4 +98,6 @@ button_url: /contact
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 DawnCMS
+[MIT-NC](LICENSE) © 2026 DawnCMS
+
+允许个人博客、学习、研究和非营利用途自由使用、修改和分发；禁止用于任何商业目的。如需商业授权，请联系作者。
