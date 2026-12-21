@@ -79,6 +79,18 @@ class DawnEmailService:
   <p style="color:#94a3b8;font-size:13px">如果这不是你的操作，请忽略本邮件。</p>"""))
 
     @staticmethod
+    async def send_admin_reset_email(to: str, token: str) -> tuple[bool, str]:
+        link = f"{DAWN_SITE_BASE_URL}/dadmin/reset-password?token={token}"
+        return await DawnEmailService.send(
+            to, f"【{dawn_site_name()}】重置后台管理密码",
+            DawnEmailService._wrap(f"""
+  <h2 style="color:#fff">重置后台管理密码</h2>
+  <p>你申请了重置博客后台的管理密码，点击下方按钮设置新密码（1 小时内有效）：</p>
+  <p><a href="{link}" style="display:inline-block;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;text-decoration:none;font-weight:bold">重置管理密码</a></p>
+  <p style="color:#94a3b8;font-size:13px">如果按钮无法点击，请复制链接打开：<br>{link}</p>
+  <p style="color:#94a3b8;font-size:13px">如果这不是你的操作，说明有人在尝试进入你的后台，请忽略本邮件并检查登录日志。</p>"""))
+
+    @staticmethod
     async def send_newsletter(to: str, unsubscribe_token: str, post: dict, dawn_post_url: str) -> tuple[bool, str]:
         title = post.get("title", "")
         desc = post.get("description", "")

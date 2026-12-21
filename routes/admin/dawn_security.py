@@ -9,6 +9,7 @@ from fasthtml.common import *
 
 from services.dawn_admin_service import (
     dawn_change_admin_password, dawn_list_admin_logins, dawn_get_admin_pv,
+    dawn_get_admin, dawn_set_admin_email,
     DAWN_LOGIN_MAX_FAILS,
 )
 from .dawn_shell import (
@@ -37,6 +38,23 @@ def _dawn_password_card():
             Input(type="password", name="confirm_password", required=True, minlength=8, autocomplete="new-password", cls=DAWN_INPUT + " mb-4"),
             Button("更新密码", type="submit", cls=DAWN_BTN),
             method="post", action="/dadmin/security/password",
+        ),
+        cls="adm-card p-5"
+    )
+
+
+def _dawn_email_card(admin: dict):
+    current = (admin or {}).get("email") or ""
+    return Div(
+        H2("管理员邮箱", cls="text-white font-bold text-sm mb-1"),
+        P("用于登录页「忘记密码」邮件找回。未配置时找回只能走服务器上的 scripts/reset_admin.py。",
+          cls="text-xs mb-4", style="color:var(--adm-faint)"),
+        Form(
+            Label("邮箱地址", cls=DAWN_LABEL),
+            Input(type="email", name="email", value=current, placeholder="you@example.com",
+                  cls=DAWN_INPUT + " mb-4"),
+            Button("保存邮箱", type="submit", cls=DAWN_BTN),
+            method="post", action="/dadmin/security/email",
         ),
         cls="adm-card p-5"
     )
@@ -71,20 +89,32 @@ def dawn_setup(app):
         if not _dawn_require_admin(session):
             return RedirectResponse("/dadmin/login")
         logs = await dawn_list_admin_logins(50)
+        admin = await dawn_get_admin(session.get("admin_id", 0))
         msg = None
-        if ok:
+        if ok == "1":
             msg = _dawn_msg("密码已更新，其他设备的登录已失效")
+        elif ok == "email":
+            msg = _dawn_msg("管理员邮箱已保存")
         elif error:
             msg = _dawn_msg(_PWD_ERRORS.get(error, error), ok=False)
         content = Div(
             msg,
             Div(
-                _dawn_password_card(),
+                Div(_dawn_password_card(), _dawn_email_card(admin), cls="space-y-4"),
                 _dawn_login_log_card(logs),
                 cls="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
             ),
         )
         return _dawn_admin_shell("security", content)
+
+    @app.post("/dadmin/security/email")
+    async def admin_save_email(session, email: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        ok, msg = await dawn_set_admin_email(session.get("admin_id", 0), email)
+        if not ok:
+            return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
+        return RedirectResponse("/dadmin/security?ok=email", status_code=303)
 
     @app.post("/dadmin/security/password")
     async def admin_change_password(session, old_password: str = "", new_password: str = "", confirm_password: str = ""):

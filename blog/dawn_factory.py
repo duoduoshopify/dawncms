@@ -241,6 +241,27 @@ async def dawn_init_blog_db():
         )
     """)
 
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS admin_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            admin_id INTEGER NOT NULL,
+            token TEXT UNIQUE NOT NULL,
+            kind TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            used_at TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE
+        )
+    """)
+
+    for sql in [
+        "ALTER TABLE admins ADD COLUMN email TEXT DEFAULT ''",
+    ]:
+        try:
+            await db.execute(sql)
+        except Exception:
+            pass
+
 
     nav_count = (await (await db.execute("SELECT COUNT(*) FROM nav_links")).fetchone())[0]
     if nav_count == 0:

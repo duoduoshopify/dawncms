@@ -7,6 +7,7 @@
 # DawnCMS 独立博客系统入口
 
 import os
+import time
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -29,7 +30,7 @@ if _DAWN_SESSION_SECRET in ("", "please-change-me", "dawncms-secret-change-me"):
 
 
 async def _dawn_admin_guard(request, session):
-    """/dadmin 统一守卫：未登录跳登录页；改密后旧版本会话强制重登"""
+    """/dadmin 统一守卫：未登录跳登录页；改密/会话到期后强制重登"""
     if not request.url.path.startswith("/dadmin"):
         return None
     admin_id = (session or {}).get("admin_id")
@@ -41,14 +42,22 @@ async def _dawn_admin_guard(request, session):
     if pv is None or pv != session.get("admin_pv"):
         session.clear()
         return RedirectResponse("/dadmin/login?error=expired")
+    exp = session.get("admin_exp")
+    if not exp:
+        session["admin_exp"] = int(time.time()) + 7 * 24 * 3600  # 旧会话平滑迁移为 7 天
+    elif int(time.time()) > int(exp):
+        session.clear()
+        return RedirectResponse("/dadmin/login?error=expired")
     return None
 
 
 app, rt = fast_app(
     secret_key=_DAWN_SESSION_SECRET or None,
     static_path="static",
-    before=Beforeware(_dawn_admin_guard, skip=[r"/dadmin/login"]),
-    max_age=7 * 24 * 3600,
+    before=Beforeware(_dawn_admin_guard, skip=[
+        r"/dadmin/login", r"/dadmin/forgot-password", r"/dadmin/reset-password",
+    ]),
+    max_age=30 * 24 * 3600,  # Cookie 上限 30 天；实际有效期由守卫按 admin_exp 强制（默认 7 天）
     same_site="lax",
     sess_https_only=DAWN_SITE_BASE_URL.startswith("https://"),
 )

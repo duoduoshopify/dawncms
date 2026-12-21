@@ -60,7 +60,7 @@ python dawn_main.py    # 默认端口 5010
 |------|------|
 | SITE_NAME | 站点名称（导航/footer/标题后缀） |
 | SITE_BASE_URL | 线上域名，用于 canonical / sitemap / 远程图判定 |
-| BLOG_ADMIN_PASSWORD | 初始管理员密码（仅首次启动播种，登录哈希入库；改密用后台「站点 → 安全」，找回用 `scripts/reset_admin.py`） |
+| BLOG_ADMIN_PASSWORD | 初始管理员密码（仅首次启动播种，登录哈希入库；改密用后台「站点 → 安全」，找回用登录页「忘记密码」或 `scripts/reset_admin.py`） |
 | SESSION_SECRET | 会话签名密钥；留空时自动生成随机密钥存入 `.sesskey` |
 | BLOG_DEFAULT_AUTHOR | 默认作者名 |
 | PORT | 监听端口 |
