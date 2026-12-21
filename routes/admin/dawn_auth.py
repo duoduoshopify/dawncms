@@ -14,6 +14,8 @@ from services.dawn_admin_service import (
     dawn_login_lock_remaining, dawn_record_login_fail, dawn_clear_login_fails,
     dawn_get_first_admin_with_email, dawn_create_admin_token,
     dawn_consume_admin_token, dawn_set_admin_password,
+    dawn_get_admin_login_state, dawn_totp_verify, dawn_is_known_ip,
+    dawn_get_admin, dawn_clear_totp,
 )
 from services.dawn_email_service import DawnEmailService
 from dawn_config import dawn_site_name
@@ -51,6 +53,27 @@ def _dawn_login_page(form_body, error_msg: str = ""):
         ),
         lang="zh-CN"
     )
+
+
+async def _dawn_finish_login(request, session, admin: dict, remember: str):
+    """完整登录成功：审计 + 新 IP 提醒 + 会话轮换"""
+    ip = _dawn_client_ip(request)
+    ua = request.headers.get("user-agent", "")
+    known_ip = await dawn_is_known_ip(ip)
+    dawn_clear_login_fails(ip)
+    await dawn_log_admin_login(admin["username"], ip, ua, True, "登录成功")
+    days = DAWN_REMEMBER_DAYS if remember == "1" else DAWN_SESSION_DAYS
+    session.clear()  # 会话轮换：防止会话固定
+    session["is_admin"] = True
+    session["admin_id"] = admin["id"]
+    session["admin_name"] = admin["username"]
+    session["admin_pv"] = admin.get("password_version") or 1
+    session["admin_exp"] = int(time.time()) + days * 24 * 3600
+    if not known_ip:
+        full = await dawn_get_admin(admin["id"])
+        if full and full.get("email"):
+            await DawnEmailService.send_admin_login_alert(full["email"], ip, ua)
+    return RedirectResponse("/dadmin", status_code=303)
 
 
 def dawn_setup(app):
@@ -106,20 +129,59 @@ def dawn_setup(app):
                 return RedirectResponse(f"/dadmin/login?error=locked&wait={max(1, remaining // 60)}", status_code=303)
             return RedirectResponse("/dadmin/login?error=bad", status_code=303)
 
-        dawn_clear_login_fails(ip)
-        await dawn_log_admin_login(username, ip, ua, True, "登录成功")
-        days = DAWN_REMEMBER_DAYS if remember == "1" else DAWN_SESSION_DAYS
-        session.clear()  # 会话轮换：防止会话固定
-        session["is_admin"] = True
-        session["admin_id"] = admin["id"]
-        session["admin_name"] = admin["username"]
-        session["admin_pv"] = admin.get("password_version") or 1
-        session["admin_exp"] = int(time.time()) + days * 24 * 3600
-        return RedirectResponse("/dadmin", status_code=303)
+        if admin.get("totp_enabled"):
+            # 密码通过但未完成二步验证：只挂待验证标记，不发放登录态
+            await dawn_log_admin_login(username, ip, ua, False, "密码通过，待二步验证")
+            session.clear()
+            session["admin_totp_pending"] = admin["id"]
+            session["admin_totp_remember"] = "1" if remember == "1" else ""
+            return RedirectResponse("/dadmin/login/totp", status_code=303)
+
+        return await _dawn_finish_login(request, session, admin, remember)
+
+    # ---------- TOTP 二步验证 ----------
+
+    @app.get("/dadmin/login/totp")
+    async def admin_totp(session, error: str = ""):
+        if not (session or {}).get("admin_totp_pending"):
+            return RedirectResponse("/dadmin/login")
+        return _dawn_login_page(Form(
+            H1("🔑 两步验证", cls="text-white font-black text-xl mb-4 text-center"),
+            _dawn_msg("验证码不正确，请重试", ok=False) if error else None,
+            P("请输入验证器 App 上显示的 6 位验证码。",
+              cls="text-xs text-slate-500 mb-5 text-center"),
+            Input(type="text", name="code", placeholder="000000", required=True,
+                  inputmode="numeric", pattern="[0-9 ]{6,8}", maxlength=8,
+                  autocomplete="one-time-code", cls=DAWN_INPUT + " text-center tracking-[0.5em] text-lg"),
+            Button("验证", type="submit", cls=DAWN_BTN + " w-full mt-4"),
+            Div(A("取消登录", href="/dadmin/logout", cls="text-xs text-slate-500 hover:text-indigo-300"),
+                cls="text-center mt-4"),
+            method="post", action="/dadmin/login/totp",
+            cls="w-full max-w-sm p-8 rounded-2xl border border-slate-800 bg-slate-900/60"
+        ))
+
+    @app.post("/dadmin/login/totp")
+    async def admin_totp_post(request, session, code: str = ""):
+        pending = (session or {}).get("admin_totp_pending")
+        if not pending:
+            return RedirectResponse("/dadmin/login", status_code=303)
+        ip = _dawn_client_ip(request)
+        ua = request.headers.get("user-agent", "")
+        remaining = dawn_login_lock_remaining(ip)
+        if remaining:
+            return RedirectResponse(f"/dadmin/login?error=locked&wait={max(1, remaining // 60)}", status_code=303)
+        admin = await dawn_get_admin_login_state(pending)
+        if not admin or not dawn_totp_verify(admin.get("totp_secret", ""), code):
+            dawn_record_login_fail(ip)
+            await dawn_log_admin_login(admin["username"] if admin else "", ip, ua, False, "二步验证失败")
+            return RedirectResponse("/dadmin/login/totp?error=bad", status_code=303)
+        remember = session.get("admin_totp_remember", "")
+        return await _dawn_finish_login(request, session, admin, remember)
 
     @app.get("/dadmin/logout")
     async def admin_logout(session):
-        for key in ("is_admin", "admin_id", "admin_name", "admin_pv", "admin_exp"):
+        for key in ("is_admin", "admin_id", "admin_name", "admin_pv", "admin_exp",
+                    "admin_totp_pending", "admin_totp_remember"):
             session.pop(key, None)
         return RedirectResponse("/")
 
@@ -192,6 +254,7 @@ def dawn_setup(app):
         ok, msg, _ = await dawn_set_admin_password(admin_id, password)
         if not ok:
             return RedirectResponse(f"/dadmin/reset-password?token={token}&error=1", status_code=303)
+        await dawn_clear_totp(admin_id)  # 找回即证明邮箱归属；同步关闭二步验证防设备丢失死锁
         ip = _dawn_client_ip(request)
         await dawn_log_admin_login("", ip, request.headers.get("user-agent", ""), True, "通过邮件重置密码")
         session.clear()  # 重置后强制重新登录

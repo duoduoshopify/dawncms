@@ -10,11 +10,13 @@ from fasthtml.common import *
 from services.dawn_admin_service import (
     dawn_change_admin_password, dawn_list_admin_logins, dawn_get_admin_pv,
     dawn_get_admin, dawn_set_admin_email,
+    dawn_totp_generate_secret, dawn_totp_uri, dawn_enable_totp, dawn_disable_totp,
     DAWN_LOGIN_MAX_FAILS,
 )
+from dawn_config import dawn_site_name
 from .dawn_shell import (
     _dawn_admin_shell, _dawn_require_admin, _dawn_msg, dawn_register_admin_page,
-    DAWN_INPUT, DAWN_LABEL, DAWN_BTN,
+    DAWN_INPUT, DAWN_LABEL, DAWN_BTN, DAWN_BTN_GHOST,
 )
 
 dawn_register_admin_page("站点", "security", "安全", "/dadmin/security", "🔒")
@@ -60,6 +62,58 @@ def _dawn_email_card(admin: dict):
     )
 
 
+def _dawn_totp_card(admin: dict, setup_secret: str = ""):
+    enabled = bool((admin or {}).get("totp_enabled"))
+    if enabled:
+        body = Div(
+            P("✅ 已启用。登录时除密码外还需输入验证器上的 6 位验证码。",
+              cls="text-sm mb-4", style="color:var(--adm-dim)"),
+            Form(
+                Label("输入当前密码以停用", cls=DAWN_LABEL),
+                Input(type="password", name="password", required=True,
+                      autocomplete="current-password", cls=DAWN_INPUT + " mb-4"),
+                Button("停用两步验证", type="submit", cls=DAWN_BTN_GHOST),
+                method="post", action="/dadmin/security/totp/disable",
+            ),
+        )
+    elif setup_secret:
+        grouped = " ".join(setup_secret[i:i + 4] for i in range(0, len(setup_secret), 4))
+        body = Div(
+            P("1️⃣ 用验证器 App（Google Authenticator / 1Password / 微软 Authenticator 等）添加账号，选择「手动输入密钥」：",
+              cls="text-xs mb-2", style="color:var(--adm-dim)"),
+            Div(grouped, cls="font-mono text-base tracking-widest text-indigo-300 bg-slate-800/60 rounded-lg px-4 py-3 mb-3 select-all"),
+            P("或粘贴完整 URI：", cls="text-xs mb-1", style="color:var(--adm-faint)"),
+            Div(dawn_totp_uri(setup_secret, (admin or {}).get("username", "admin"), dawn_site_name()),
+                cls="font-mono text-[11px] break-all bg-slate-800/40 rounded-lg px-3 py-2 mb-4 select-all",
+                style="color:var(--adm-dim)"),
+            Form(
+                Label("2️⃣ 输入 App 上显示的 6 位验证码完成启用", cls=DAWN_LABEL),
+                Input(type="text", name="code", required=True, inputmode="numeric",
+                      pattern="[0-9 ]{6,8}", maxlength=8, autocomplete="one-time-code",
+                      cls=DAWN_INPUT + " mb-4"),
+                Button("确认启用", type="submit", cls=DAWN_BTN),
+                A("取消", href="/dadmin/security?totp=cancel", cls=DAWN_BTN_GHOST + " inline-block ml-2"),
+                method="post", action="/dadmin/security/totp/enable",
+            ),
+        )
+    else:
+        body = Div(
+            P("开启后，登录后台除密码外还需验证器 App 的一次性验证码，密码泄露也不怕被进入。",
+              cls="text-sm mb-4", style="color:var(--adm-dim)"),
+            Form(
+                Button("生成密钥并启用", type="submit", cls=DAWN_BTN),
+                method="post", action="/dadmin/security/totp/setup",
+            ),
+        )
+    return Div(
+        H2("两步验证（TOTP）", cls="text-white font-bold text-sm mb-1"),
+        P("兼容 RFC 6238 标准验证器。设备丢失时可用邮件找回或 scripts/reset_admin.py 重置（会同步关闭两步验证）。",
+          cls="text-xs mb-4", style="color:var(--adm-faint)"),
+        body,
+        cls="adm-card p-5"
+    )
+
+
 def _dawn_login_log_card(logs: list):
     rows = [
         Tr(
@@ -85,9 +139,12 @@ def _dawn_login_log_card(logs: list):
 
 def dawn_setup(app):
     @app.get("/dadmin/security")
-    async def admin_security(session, ok: str = "", error: str = ""):
+    async def admin_security(session, ok: str = "", error: str = "", totp: str = ""):
         if not _dawn_require_admin(session):
             return RedirectResponse("/dadmin/login")
+        if totp == "cancel":
+            session.pop("totp_setup_secret", None)
+            return RedirectResponse("/dadmin/security", status_code=303)
         logs = await dawn_list_admin_logins(50)
         admin = await dawn_get_admin(session.get("admin_id", 0))
         msg = None
@@ -95,12 +152,21 @@ def dawn_setup(app):
             msg = _dawn_msg("密码已更新，其他设备的登录已失效")
         elif ok == "email":
             msg = _dawn_msg("管理员邮箱已保存")
+        elif ok == "totp_on":
+            msg = _dawn_msg("两步验证已启用，下次登录需输入验证码")
+        elif ok == "totp_off":
+            msg = _dawn_msg("两步验证已停用")
         elif error:
             msg = _dawn_msg(_PWD_ERRORS.get(error, error), ok=False)
         content = Div(
             msg,
             Div(
-                Div(_dawn_password_card(), _dawn_email_card(admin), cls="space-y-4"),
+                Div(
+                    _dawn_password_card(),
+                    _dawn_email_card(admin),
+                    _dawn_totp_card(admin, session.get("totp_setup_secret", "")),
+                    cls="space-y-4"
+                ),
                 _dawn_login_log_card(logs),
                 cls="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start"
             ),
@@ -115,6 +181,35 @@ def dawn_setup(app):
         if not ok:
             return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
         return RedirectResponse("/dadmin/security?ok=email", status_code=303)
+
+    @app.post("/dadmin/security/totp/setup")
+    async def admin_totp_setup(session):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        session["totp_setup_secret"] = dawn_totp_generate_secret()
+        return RedirectResponse("/dadmin/security", status_code=303)
+
+    @app.post("/dadmin/security/totp/enable")
+    async def admin_totp_enable(session, code: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        secret = session.get("totp_setup_secret", "")
+        if not secret:
+            return RedirectResponse("/dadmin/security", status_code=303)
+        ok, msg = await dawn_enable_totp(session.get("admin_id", 0), secret, code)
+        if not ok:
+            return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
+        session.pop("totp_setup_secret", None)
+        return RedirectResponse("/dadmin/security?ok=totp_on", status_code=303)
+
+    @app.post("/dadmin/security/totp/disable")
+    async def admin_totp_disable(session, password: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        ok, msg = await dawn_disable_totp(session.get("admin_id", 0), password)
+        if not ok:
+            return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
+        return RedirectResponse("/dadmin/security?ok=totp_off", status_code=303)
 
     @app.post("/dadmin/security/password")
     async def admin_change_password(session, old_password: str = "", new_password: str = "", confirm_password: str = ""):

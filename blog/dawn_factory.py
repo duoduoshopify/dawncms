@@ -256,6 +256,8 @@ async def dawn_init_blog_db():
 
     for sql in [
         "ALTER TABLE admins ADD COLUMN email TEXT DEFAULT ''",
+        "ALTER TABLE admins ADD COLUMN totp_secret TEXT DEFAULT ''",
+        "ALTER TABLE admins ADD COLUMN totp_enabled INTEGER DEFAULT 0",
     ]:
         try:
             await db.execute(sql)

@@ -9,6 +9,11 @@
 # 之后登录只校验数据库哈希，环境变量不再参与运行时认证。
 # 会话失效：改密会递增 password_version，持有旧版本号的会话被守卫拦截。
 
+import base64
+import hashlib
+import hmac
+import secrets
+import struct
 import time
 from datetime import datetime
 
@@ -132,7 +137,15 @@ async def dawn_reset_admin_password_cli(new_password: str) -> tuple[bool, str]:
         await db.close()
     if row:
         ok, msg, _ = await dawn_set_admin_password(row[0], new_password)
-        return ok, "管理员密码已重置，所有旧会话已失效" if ok else msg
+        if ok:
+            # 找回场景同时关闭二步验证，避免设备丢失造成死锁
+            db = await dawn_get_blog_db()
+            try:
+                await db.execute("UPDATE admins SET totp_enabled=0, totp_secret='' WHERE id=?", (row[0],))
+                await db.commit()
+            finally:
+                await db.close()
+        return ok, "管理员密码已重置（两步验证已关闭），所有旧会话已失效" if ok else msg
     if len(new_password or "") < 8:
         return False, "新密码至少 8 位"
     db = await dawn_get_blog_db()
@@ -155,7 +168,7 @@ async def dawn_get_admin(admin_id: int) -> dict | None:
     db.row_factory = aiosqlite.Row
     try:
         row = await (await db.execute(
-            "SELECT id, username, email, last_login_at, created_at FROM admins WHERE id=?",
+            "SELECT id, username, email, totp_enabled, last_login_at, created_at FROM admins WHERE id=?",
             (int(admin_id),))).fetchone()
         return dict(row) if row else None
     finally:
@@ -190,9 +203,8 @@ async def dawn_get_first_admin_with_email() -> dict | None:
 # ---------- 重置令牌 ----------
 
 async def dawn_create_admin_token(admin_id: int, kind: str, ttl_minutes: int = 60) -> str:
-    import secrets as _secrets
     from datetime import timedelta
-    token = _secrets.token_urlsafe(32)
+    token = secrets.token_urlsafe(32)
     expires = (datetime.now() + timedelta(minutes=ttl_minutes)).strftime("%Y-%m-%d %H:%M:%S")
     db = await dawn_get_blog_db()
     try:
@@ -280,5 +292,107 @@ async def dawn_list_admin_logins(limit: int = 50) -> list:
             "SELECT username, ip, user_agent, ok, message, created_at FROM admin_login_log ORDER BY id DESC LIMIT ?",
             (int(limit),))).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        await db.close()
+
+
+# ---------- TOTP 两步验证（RFC 6238，标准库实现，兼容 Google Authenticator 等） ----------
+
+DAWN_TOTP_STEP = 30
+DAWN_TOTP_WINDOW = 1  # 允许前后各 1 个时间步的时钟偏移
+
+
+def dawn_totp_generate_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def dawn_totp_uri(secret: str, username: str, issuer: str) -> str:
+    from urllib.parse import quote
+    return f"otpauth://totp/{quote(issuer)}:{quote(username)}?secret={secret}&issuer={quote(issuer)}"
+
+
+def _dawn_totp_at(secret: str, counter: int) -> str:
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return f"{code:06d}"
+
+
+def dawn_totp_verify(secret: str, code: str, window: int = DAWN_TOTP_WINDOW) -> bool:
+    code = (code or "").strip().replace(" ", "")
+    if not secret or not code.isdigit():
+        return False
+    counter = int(time.time()) // DAWN_TOTP_STEP
+    return any(
+        secrets.compare_digest(_dawn_totp_at(secret, counter + drift), code.zfill(6)[-6:])
+        for drift in range(-window, window + 1)
+    )
+
+
+async def dawn_get_admin_login_state(admin_id: int) -> dict | None:
+    """完成二步验证后构建会话所需的最小字段"""
+    db = await dawn_get_blog_db()
+    db.row_factory = aiosqlite.Row
+    try:
+        row = await (await db.execute(
+            "SELECT id, username, password_version, totp_enabled, totp_secret FROM admins WHERE id=?",
+            (int(admin_id),))).fetchone()
+        return dict(row) if row else None
+    finally:
+        await db.close()
+
+
+async def dawn_enable_totp(admin_id: int, secret: str, code: str) -> tuple[bool, str]:
+    if not dawn_totp_verify(secret, code):
+        return False, "验证码不正确，请检查设备时间后重试"
+    db = await dawn_get_blog_db()
+    try:
+        await db.execute("UPDATE admins SET totp_secret=?, totp_enabled=1 WHERE id=?",
+                         (secret, int(admin_id)))
+        await db.commit()
+        return True, "两步验证已启用"
+    finally:
+        await db.close()
+
+
+async def dawn_disable_totp(admin_id: int, password: str) -> tuple[bool, str]:
+    """验证当前密码后停用（防止拿到会话的人直接关掉二步验证）"""
+    db = await dawn_get_blog_db()
+    try:
+        row = await (await db.execute("SELECT password_hash FROM admins WHERE id=?",
+                                      (int(admin_id),))).fetchone()
+        if not row or not _dawn_verify_password(password or "", row[0]):
+            return False, "当前密码不正确"
+        await db.execute("UPDATE admins SET totp_enabled=0, totp_secret='' WHERE id=?",
+                         (int(admin_id),))
+        await db.commit()
+        return True, "两步验证已停用"
+    finally:
+        await db.close()
+
+
+async def dawn_clear_totp(admin_id: int) -> None:
+    """找回流程专用：无校验直接关闭（CLI 重置 / 邮件重置证明身份后调用）"""
+    db = await dawn_get_blog_db()
+    try:
+        await db.execute("UPDATE admins SET totp_enabled=0, totp_secret='' WHERE id=?",
+                         (int(admin_id),))
+        await db.commit()
+    finally:
+        await db.close()
+
+
+# ---------- 新 IP 识别（登录提醒用） ----------
+
+async def dawn_is_known_ip(ip: str) -> bool:
+    """该 IP 是否有过成功登录记录"""
+    if not ip:
+        return True
+    db = await dawn_get_blog_db()
+    try:
+        row = await (await db.execute(
+            "SELECT 1 FROM admin_login_log WHERE ok=1 AND ip=? LIMIT 1", (ip,))).fetchone()
+        return row is not None
     finally:
         await db.close()

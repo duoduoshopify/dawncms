@@ -55,7 +55,8 @@ app, rt = fast_app(
     secret_key=_DAWN_SESSION_SECRET or None,
     static_path="static",
     before=Beforeware(_dawn_admin_guard, skip=[
-        r"/dadmin/login", r"/dadmin/forgot-password", r"/dadmin/reset-password",
+        r"/dadmin/login", r"/dadmin/login/totp",
+        r"/dadmin/forgot-password", r"/dadmin/reset-password",
     ]),
     max_age=30 * 24 * 3600,  # Cookie 上限 30 天；实际有效期由守卫按 admin_exp 强制（默认 7 天）
     same_site="lax",

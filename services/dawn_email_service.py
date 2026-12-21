@@ -91,6 +91,19 @@ class DawnEmailService:
   <p style="color:#94a3b8;font-size:13px">如果这不是你的操作，说明有人在尝试进入你的后台，请忽略本邮件并检查登录日志。</p>"""))
 
     @staticmethod
+    async def send_admin_login_alert(to: str, ip: str, user_agent: str) -> tuple[bool, str]:
+        from datetime import datetime
+        when = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        return await DawnEmailService.send(
+            to, f"【{dawn_site_name()}】后台新设备登录提醒",
+            DawnEmailService._wrap(f"""
+  <h2 style="color:#fff">后台有新的登录</h2>
+  <p>你的博客后台刚刚从一个此前未见过的 IP 登录成功：</p>
+  <p style="background:#1e293b;border-radius:8px;padding:14px 16px;font-size:13px;line-height:1.9">
+    时间：{when}<br>IP：{ip}<br>设备：{user_agent[:150]}</p>
+  <p style="color:#94a3b8;font-size:13px">如果是你本人操作可忽略；如果不是，请立即到后台「站点 → 安全」修改密码（会使所有旧会话失效），并检查登录日志。</p>"""))
+
+    @staticmethod
     async def send_newsletter(to: str, unsubscribe_token: str, post: dict, dawn_post_url: str) -> tuple[bool, str]:
         title = post.get("title", "")
         desc = post.get("description", "")
