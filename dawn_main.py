@@ -63,12 +63,19 @@ app, rt = fast_app(
     sess_https_only=DAWN_SITE_BASE_URL.startswith("https://"),
 )
 
-from starlette.responses import FileResponse, RedirectResponse
+from starlette.responses import FileResponse, RedirectResponse, Response
+
+_DAWN_STATIC_ROOT = Path("static").resolve()
+
 
 @app.get("/static/{fname:path}")
 async def _dawn_static_files(fname: str):
+    # 拒绝路径穿越（如 ../../.env），只允许 static/ 内的真实文件
+    path = (_DAWN_STATIC_ROOT / fname).resolve()
+    if not path.is_relative_to(_DAWN_STATIC_ROOT) or not path.is_file():
+        return Response("Not Found", status_code=404)
     # vendor 资源（Vditor/Tailwind/编辑器 JS）内容稳定，强缓存 7 天；其余 1 小时
-    resp = FileResponse(f"static/{fname}")
+    resp = FileResponse(path)
     resp.headers["Cache-Control"] = "public, max-age=604800" if fname.startswith("vendor/") else "public, max-age=3600"
     return resp
 

@@ -14,6 +14,7 @@ import json
 import re
 
 import aiohttp
+import aiosqlite
 from fasthtml.common import *
 
 from blog.dawn_factory import dawn_get_blog_db
@@ -40,6 +41,7 @@ DAWN_PLUGIN = {
 
 async def _dawn_ai_config() -> dict:
     db = await dawn_get_blog_db()
+    db.row_factory = aiosqlite.Row
     try:
         await db.execute("CREATE TABLE IF NOT EXISTS plugin_i18n_config ("
                          "key TEXT PRIMARY KEY, value TEXT DEFAULT '')")
