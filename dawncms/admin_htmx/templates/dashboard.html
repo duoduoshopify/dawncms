@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+  <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+    <div class="text-xs text-slate-400">全部内容</div>
+    <div class="text-3xl font-black text-white mt-1">{{ stats.total_entries }}</div>
+  </div>
+  <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+    <div class="text-xs text-slate-400">已发布</div>
+    <div class="text-3xl font-black text-emerald-400 mt-1">{{ stats.published_entries }}</div>
+  </div>
+  <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+    <div class="text-xs text-slate-400">已加载插件</div>
+    <div class="text-3xl font-black text-indigo-400 mt-1">{{ stats.plugins_count }}</div>
+  </div>
+  <div class="p-5 rounded-xl bg-slate-900 border border-slate-800">
+    <div class="text-xs text-slate-400">当前主题</div>
+    <div class="text-xl font-bold text-white mt-2">{{ stats.active_theme }}</div>
+  </div>
+</div>
+
+<div class="p-6 rounded-xl bg-slate-900 border border-slate-800">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="font-bold text-white">最近更新</h2>
+    <a href="/dadmin/entries/new" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">+ 写新内容</a>
+  </div>
+  {% if recent %}
+  <div class="divide-y divide-slate-800">
+    {% for e in recent %}
+    <div class="py-3 flex items-center justify-between text-sm">
+      <div>
+        <a href="/dadmin/entries/{{ e.id }}/edit" class="text-slate-100 hover:text-indigo-300 font-semibold">{{ e.title }}</a>
+        <span class="ml-2 text-xs text-slate-500">/{{ e.slug }}</span>
+      </div>
+      <span class="text-xs px-2 py-0.5 rounded {% if e.status == 'published' %}bg-emerald-500/15 text-emerald-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ e.status }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-sm text-slate-500">暂无内容，点击右上角创建第一篇内容。</p>
+  {% endif %}
+</div>
+{% endblock %}

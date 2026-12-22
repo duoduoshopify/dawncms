@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }} · DawnCMS v2</title>
+  <link rel="icon" type="image/svg+xml" href="/dadmin/static/logo.svg">
+  <link rel="stylesheet" href="/dadmin/static/tailwind.admin.css">
+  <script src="/dadmin/static/htmx.min.js" defer></script>
+  <style>
+    body { background: #0a0e17; color: #e6eaf2; font-family: system-ui, -apple-system, 'PingFang SC', sans-serif; }
+    .nav-link { display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:8px; color:#94a3b8; font-size:14px; }
+    .nav-link:hover, .nav-link.active { background: rgba(99,102,241,.16); color: #fff; }
+  </style>
+</head>
+<body class="min-h-screen flex">
+  <aside class="w-60 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0">
+    <div class="p-4 border-b border-slate-800 flex items-center gap-2.5">
+      <img src="/dadmin/static/logo.svg" alt="DawnCMS" class="w-7 h-7 rounded">
+      <div>
+        <div class="font-bold text-white text-sm">DawnCMS v2</div>
+        <div class="text-xs text-slate-500">Community HTMX Admin</div>
+      </div>
+    </div>
+    <nav class="p-3 flex-1 space-y-1">
+      <a href="/dadmin" class="nav-link {% if active == 'dashboard' %}active{% endif %}">📊 仪表盘</a>
+      <a href="/dadmin/entries" class="nav-link {% if active == 'entries' %}active{% endif %}">📝 内容管理</a>
+      <a href="/dadmin/entries/new" class="nav-link {% if active == 'new' %}active{% endif %}">✏️ 写新内容</a>
+      <a href="/dadmin/themes" class="nav-link {% if active == 'themes' %}active{% endif %}">🎨 主题外观</a>
+      <a href="/dadmin/plugins" class="nav-link {% if active == 'plugins' %}active{% endif %}">🧩 插件中心</a>
+      <a href="/dadmin/settings" class="nav-link {% if active == 'settings' %}active{% endif %}">⚙️ 站点与 API Key</a>
+      <a href="/api/docs" target="_blank" class="nav-link">📘 OpenAPI 文档 ↗</a>
+    </nav>
+    <div class="p-3 border-t border-slate-800 space-y-1">
+      <a href="/" target="_blank" class="nav-link">🌐 查看前台 ↗</a>
+      <form method="post" action="/dadmin/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="nav-link w-full text-left text-rose-400">⏻ 退出登录</button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="flex-1 min-w-0">
+    <header class="px-8 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+      <h1 class="text-lg font-bold text-white">{{ page_title }}</h1>
+      <div class="text-xs text-slate-400">
+        当前用户：<span class="text-white font-semibold">{{ user.username }}</span>
+        <span class="ml-2 px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">{{ user.role }}</span>
+      </div>
+    </header>
+    <div class="{% block content_wrap_class %}p-8 max-w-6xl{% endblock %}">
+      {% if user.is_initial_password %}
+      <div class="mb-5 px-4 py-3 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-sm">
+        ⚠️ 当前仍在使用初始密码，请尽快前往 <a href="/dadmin/settings" class="underline font-bold">站点设置</a> 修改密码。
+      </div>
+      {% endif %}
+      {% if msg %}
+      <div class="mb-5 px-4 py-3 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-sm">{{ msg }}</div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

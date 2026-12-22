@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="{{ action }}" class="space-y-5 bg-slate-900 border border-slate-800 rounded-xl p-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">标题 *</label>
+      <input name="title" required value="{{ entry.title if entry else '' }}" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">Slug（留空自动生成）</label>
+      <input name="slug" value="{{ entry.slug if entry else '' }}" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">内容类型</label>
+      <select name="content_type" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+        {% for ct in ['post', 'page', 'doc'] %}
+        <option value="{{ ct }}" {% if entry and entry.content_type == ct %}selected{% endif %}>{{ ct }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">分类</label>
+      <select name="category_id" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+        {% for c in categories %}
+        <option value="{{ c.id }}" {% if entry and entry.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">可见性</label>
+      <select name="visibility" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+        <option value="public" {% if not entry or entry.visibility == 'public' %}selected{% endif %}>公开</option>
+        <option value="member" {% if entry and entry.visibility == 'member' %}selected{% endif %}>会员专享</option>
+        <option value="admin_only" {% if entry and entry.visibility == 'admin_only' %}selected{% endif %}>仅管理员</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">发布状态</label>
+      <select name="status" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+        <option value="draft" {% if not entry or entry.status == 'draft' %}selected{% endif %}>草稿</option>
+        <option value="published" {% if entry and entry.status == 'published' %}selected{% endif %}>发布</option>
+      </select>
+    </div>
+  </div>
+  <div>
+    <label class="block text-xs text-slate-400 mb-1">摘要（SEO Description）</label>
+    <textarea name="description" rows="2" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">{{ entry.description if entry else '' }}</textarea>
+  </div>
+  <div>
+    <label class="block text-xs text-slate-400 mb-1">正文（Markdown，保存时自动预渲染与 nh3 安全清洗）</label>
+    <textarea name="content_md" rows="14" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white font-mono">{{ entry.content_md if entry else '' }}</textarea>
+  </div>
+  <div class="flex items-center gap-3">
+    <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold">💾 保存</button>
+    <a href="/dadmin/entries" class="px-4 py-2 rounded-lg border border-slate-700 text-slate-300 text-sm">返回列表</a>
+  </div>
+</form>
+{% endblock %}

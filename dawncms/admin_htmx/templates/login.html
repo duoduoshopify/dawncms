@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · DawnCMS v2</title>
+  <link rel="stylesheet" href="/dadmin/static/tailwind.admin.css">
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+  <form method="post" action="/dadmin/login" class="w-full max-w-sm p-8 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="text-center">
+      <h1 class="text-xl font-black text-white">🔐 DawnCMS v2 后台</h1>
+      <p class="text-xs text-slate-500 mt-1">Open-Core Hybrid Python CMS</p>
+    </div>
+    {% if error %}
+    <div class="px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs">{{ error }}</div>
+    {% endif %}
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">用户名</label>
+      <input name="username" required autocomplete="username" placeholder="admin" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">密码</label>
+      <input name="password" type="password" required autocomplete="current-password" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">登录</button>
+  </form>
+</body>
+</html>

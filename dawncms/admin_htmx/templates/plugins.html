@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="space-y-5">
+  {% for p in plugins %}
+  <div class="p-6 rounded-xl bg-slate-900 border border-slate-800">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <span class="text-lg">{{ p.icon }}</span>
+        <span class="font-bold text-white">{{ p.name }}</span>
+        <span class="text-xs font-mono text-slate-500">{{ p.id }} v{{ p.version }}</span>
+        {% if p.pro %}<span class="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">PRO</span>{% endif %}
+      </div>
+      <span class="text-xs px-2 py-0.5 rounded {% if p.status == 'ok' %}bg-emerald-500/15 text-emerald-300{% else %}bg-red-500/15 text-red-300{% endif %}">{{ p.status }}</span>
+    </div>
+    <p class="text-xs text-slate-400 mb-4">{{ p.description }}</p>
+
+    {% if p.admin_schema %}
+    <form method="post" action="/dadmin/plugins/{{ p.id }}/settings" class="space-y-3 border-t border-slate-800 pt-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% for f in p.admin_schema.fields %}
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">{{ f.label }}</label>
+        {% if f.type == 'toggle' %}
+        <select name="{{ f.name }}" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white">
+          <option value="1" {% if p.settings[f.name] == '1' %}selected{% endif %}>开启</option>
+          <option value="0" {% if p.settings[f.name] != '1' %}selected{% endif %}>关闭</option>
+        </select>
+        {% else %}
+        <input name="{{ f.name }}" type="{{ 'password' if f.type == 'password' else 'text' }}" value="{{ p.settings[f.name] }}" placeholder="{{ f.placeholder }}" class="w-full max-w-md px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white">
+        {% endif %}
+        {% if f.help_text %}<div class="text-xs text-slate-500 mt-0.5">{{ f.help_text }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="flex items-center gap-3 pt-1">
+        <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">保存插件配置</button>
+        {% for act in p.admin_schema.actions %}
+        <a href="{{ act.url }}" class="px-3 py-1.5 rounded-lg border border-slate-700 text-slate-200 text-xs">{{ act.label }}</a>
+        {% endfor %}
+      </div>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

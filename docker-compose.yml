@@ -1,0 +1,30 @@
+services:
+  dawncms:
+    build: .
+    ports:
+      - "${DAWN_PORT:-5020}:5020"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./themes:/app/themes
+      - ./plugins:/app/plugins
+    restart: unless-stopped
+
+  # Enterprise optional profile: docker compose --profile enterprise up -d
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["enterprise"]
+    environment:
+      POSTGRES_DB: dawncms
+      POSTGRES_USER: dawncms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dawncms_change_me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["enterprise"]
+
+volumes:
+  pgdata:

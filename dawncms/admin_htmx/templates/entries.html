@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="flex items-center justify-between mb-5 gap-3 flex-wrap">
+  <form method="get" action="/dadmin/entries" class="flex items-center gap-2">
+    <input name="q" value="{{ q }}" placeholder="搜索标题 / Slug..." class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white w-64">
+    <select name="status" class="px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white">
+      <option value="">全部状态</option>
+      <option value="published" {% if status == 'published' %}selected{% endif %}>已发布</option>
+      <option value="draft" {% if status == 'draft' %}selected{% endif %}>草稿</option>
+    </select>
+    <button type="submit" class="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-200">筛选</button>
+  </form>
+  <a href="/dadmin/entries/new" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold">+ 写新内容</a>
+</div>
+
+<div class="rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="border-b border-slate-800 text-slate-400 text-xs">
+      <tr>
+        <th class="px-4 py-3 text-left">标题</th>
+        <th class="px-4 py-3 text-left">类型</th>
+        <th class="px-4 py-3 text-left">分类</th>
+        <th class="px-4 py-3 text-left">状态</th>
+        <th class="px-4 py-3 text-left">阅读</th>
+        <th class="px-4 py-3 text-right">操作</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-800">
+      {% for e in entries %}
+      <tr class="hover:bg-slate-800/40">
+        <td class="px-4 py-3">
+          <a href="/dadmin/entries/{{ e.id }}/edit" class="font-semibold text-white hover:text-indigo-300">{{ e.title }}</a>
+          <div class="text-xs text-slate-500">{{ e.slug }}</div>
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-400">{{ e.content_type }}</td>
+        <td class="px-4 py-3 text-xs text-slate-400">{{ e.category.name if e.category else '未分类' }}</td>
+        <td class="px-4 py-3 text-xs">
+          <span class="px-2 py-0.5 rounded {% if e.status == 'published' %}bg-emerald-500/15 text-emerald-300{% else %}bg-amber-500/15 text-amber-300{% endif %}">{{ e.status }}</span>
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-400">{{ e.view_count }}</td>
+        <td class="px-4 py-3 text-right space-x-2">
+          <a href="/dadmin/entries/{{ e.id }}/edit" class="text-xs text-indigo-400 hover:underline">编辑</a>
+          <form method="post" action="/dadmin/entries/{{ e.id }}/delete" class="inline" onsubmit="return confirm('确认删除？')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="text-xs text-rose-400 hover:underline">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">暂无匹配内容</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="mt-4 text-xs text-slate-500">共 {{ total }} 条 · 第 {{ page }} / {{ pages }} 页</div>
+{% endblock %}

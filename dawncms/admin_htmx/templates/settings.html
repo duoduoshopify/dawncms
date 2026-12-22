@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <form method="post" action="/dadmin/settings" class="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2 class="font-bold text-white">站点基础配置</h2>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">站点名称</label>
+      <input name="site_name" value="{{ site_name }}" required class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">站点标语</label>
+      <input name="site_tagline" value="{{ site_tagline }}" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold">保存站点设置</button>
+  </form>
+
+  <form method="post" action="/dadmin/settings/password" class="p-6 rounded-xl bg-slate-900 border border-slate-800 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2 class="font-bold text-white">修改当前账号密码（Argon2id）</h2>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">当前密码</label>
+      <input name="old_password" type="password" required class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">新密码（至少 8 位）</label>
+      <input name="new_password" type="password" required minlength="8" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white">
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold">更新密码</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{
+  "id": "seo_basic",
+  "name": "基础 SEO / GEO",
+  "version": "2.0.0",
+  "description": "站长验证 Meta 注入、llms.txt 与发布事件监听示例插件。",
+  "author": "DawnCMS",
+  "api_version": 2,
+  "entry_point": "plugin.py",
+  "icon": "🔍",
+  "pro": false
+}
