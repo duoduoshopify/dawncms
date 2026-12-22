@@ -9,7 +9,7 @@ DawnCMS 独立博客系统（FastHTML + SQLite），可直接部署为任何网�
 ## 功能
 
 - **前台**：文章列表（精选 + 分页）、分类页、文章详情（自动 TOC / 上一篇下一篇 / 相关文章推荐 / 外链新窗口 / 代码复制按钮）、站内搜索（owenboker 主题带 ⌘K 快速搜索弹窗，实时联想，多语言站搜对应译文）、`sitemap.xml`、`robots.txt`、JSON-LD（Article / BreadcrumbList / ItemList）
-- **后台**（`/dadmin`，密码登录，前台无入口需手动输地址，旧 `/admin` 已 404）：文章 CRUD + Markdown 编辑器（实时预览 / slug 生成 / 历史版本恢复 / 发布下架）、分类管理、媒体库（上传自动转 WebP + 缩略图 / 引用统计）
+- **后台**（`/dadmin`，用户名 + 密码登录，可在「站点 → 安全」改用户名/密码并启用 TOTP 两步验证，前台无入口需手动输地址，旧 `/admin` 已 404）：文章 CRUD + Markdown 编辑器（实时预览 / slug 生成 / 历史版本恢复 / 发布下架）、分类管理、媒体库（上传自动转 WebP + 缩略图 / 引用统计）
 - **SEO**：URL 结构 `/blog/{分类slug}/{文章slug}`、slug 变更自动 301 重定向（`post_slug_redirects`）、canonical、OG/Twitter meta
 - **自动本地化**：正文中粘贴的远程图片 URL 在保存时自动下载并转 WebP 存到本地
 

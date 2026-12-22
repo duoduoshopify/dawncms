@@ -29,7 +29,7 @@
       {% if is_admin %}
       <a href="/dadmin/logout" class="text-[var(--faint)] hover:text-[var(--ink-2)] text-sm ml-6">{{ t('logout', '退出') }}</a>
       {% elif member_name %}
-      <span class="text-[var(--ink-2)] text-sm ml-6">👤 {{ member_name }}</span>
+      <a href="/account" class="text-[var(--ink-2)] hover:text-[var(--ink)] text-sm ml-6" title="{{ t('account', '账号设置') }}">👤 {{ member_name }}</a>
       <a href="/logout" class="text-[var(--faint)] hover:text-[var(--ink-2)] text-sm ml-6">{{ t('logout', '退出') }}</a>
       {% else %}
       <a href="/login" class="text-[var(--ink-2)] hover:text-[var(--ink)] text-sm ml-6">{{ t('login', '登录') }}</a>

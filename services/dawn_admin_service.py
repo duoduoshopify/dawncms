@@ -12,6 +12,7 @@
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 import struct
 import time
@@ -26,6 +27,7 @@ from services.dawn_member_service import (
 )
 
 DAWN_ADMIN_DEFAULT_USER = "admin"
+DAWN_ADMIN_USERNAME_RE = re.compile(r"^[\w.\-]{2,40}$")  # 字母（含中文）/数字/下划线/点/短横线
 DAWN_LOGIN_MAX_FAILS = 5          # 窗口内允许的最大失败次数
 DAWN_LOGIN_LOCK_SECONDS = 15 * 60  # 达到上限后的锁定时长
 
@@ -125,6 +127,33 @@ async def dawn_change_admin_password(admin_id: int, old_password: str, new_passw
     finally:
         await db.close()
     return await dawn_set_admin_password(admin_id, new_password)
+
+
+async def dawn_change_admin_username(admin_id: int, new_username: str, password: str) -> tuple[bool, str]:
+    """改登录用户名：校验格式 + 当前密码 + 唯一性。返回 (成功, 消息)"""
+    name = (new_username or "").strip()
+    if not DAWN_ADMIN_USERNAME_RE.match(name):
+        return False, "用户名需为 2-40 位字母、数字、下划线、点或短横线"
+    db = await dawn_get_blog_db()
+    db.row_factory = aiosqlite.Row
+    try:
+        row = await (await db.execute(
+            "SELECT username, password_hash FROM admins WHERE id=?", (int(admin_id),))).fetchone()
+        if not row:
+            return False, "账号不存在"
+        if not _dawn_verify_password(password or "", row["password_hash"]):
+            return False, "当前密码不正确"
+        if name == row["username"]:
+            return False, "新用户名与当前相同"
+        clash = await (await db.execute(
+            "SELECT id FROM admins WHERE username=? AND id!=?", (name, int(admin_id)))).fetchone()
+        if clash:
+            return False, "该用户名已被占用"
+        await db.execute("UPDATE admins SET username=? WHERE id=?", (name, int(admin_id)))
+        await db.commit()
+        return True, "登录用户名已更新"
+    finally:
+        await db.close()
 
 
 async def dawn_reset_admin_password_cli(new_password: str) -> tuple[bool, str]:

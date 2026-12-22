@@ -8,7 +8,8 @@
 from fasthtml.common import *
 
 from services.dawn_admin_service import (
-    dawn_change_admin_password, dawn_list_admin_logins, dawn_get_admin_pv,
+    dawn_change_admin_password, dawn_change_admin_username,
+    dawn_list_admin_logins, dawn_get_admin_pv,
     dawn_get_admin, dawn_set_admin_email,
     dawn_totp_generate_secret, dawn_totp_uri, dawn_enable_totp, dawn_disable_totp,
     DAWN_LOGIN_MAX_FAILS,
@@ -25,6 +26,26 @@ _PWD_ERRORS = {
     "mismatch": "两次输入的新密码不一致",
     "short": "新密码至少 8 位",
 }
+
+
+def _dawn_username_card(admin: dict):
+    current = (admin or {}).get("username") or ""
+    return Div(
+        H2("登录用户名", cls="text-white font-bold text-sm mb-1"),
+        P("2-40 位字母（含中文）、数字、下划线、点或短横线。修改后下次登录请使用新用户名。",
+          cls="text-xs mb-4", style="color:var(--adm-faint)"),
+        Form(
+            Label("新用户名", cls=DAWN_LABEL),
+            Input(type="text", name="new_username", value=current, required=True,
+                  minlength=2, maxlength=40, autocomplete="username", cls=DAWN_INPUT + " mb-3"),
+            Label("当前密码（确认身份）", cls=DAWN_LABEL),
+            Input(type="password", name="password", required=True,
+                  autocomplete="current-password", cls=DAWN_INPUT + " mb-4"),
+            Button("更新用户名", type="submit", cls=DAWN_BTN),
+            method="post", action="/dadmin/security/username",
+        ),
+        cls="adm-card p-5"
+    )
 
 
 def _dawn_password_card():
@@ -150,6 +171,8 @@ def dawn_setup(app):
         msg = None
         if ok == "1":
             msg = _dawn_msg("密码已更新，其他设备的登录已失效")
+        elif ok == "username":
+            msg = _dawn_msg("登录用户名已更新")
         elif ok == "email":
             msg = _dawn_msg("管理员邮箱已保存")
         elif ok == "totp_on":
@@ -162,6 +185,7 @@ def dawn_setup(app):
             msg,
             Div(
                 Div(
+                    _dawn_username_card(admin),
                     _dawn_password_card(),
                     _dawn_email_card(admin),
                     _dawn_totp_card(admin, session.get("totp_setup_secret", "")),
@@ -172,6 +196,16 @@ def dawn_setup(app):
             ),
         )
         return _dawn_admin_shell("security", content)
+
+    @app.post("/dadmin/security/username")
+    async def admin_change_username(session, new_username: str = "", password: str = ""):
+        if not _dawn_require_admin(session):
+            return RedirectResponse("/dadmin/login")
+        ok, msg = await dawn_change_admin_username(session.get("admin_id", 0), new_username, password)
+        if not ok:
+            return RedirectResponse(f"/dadmin/security?error={msg}", status_code=303)
+        session["admin_name"] = (new_username or "").strip()
+        return RedirectResponse("/dadmin/security?ok=username", status_code=303)
 
     @app.post("/dadmin/security/email")
     async def admin_save_email(session, email: str = ""):

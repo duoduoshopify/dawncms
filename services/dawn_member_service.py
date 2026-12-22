@@ -114,6 +114,19 @@ class DawnMemberService:
             await db.close()
 
     @staticmethod
+    async def update_name(member_id: int, name: str) -> tuple[bool, str]:
+        name = (name or "").strip()
+        if not (1 <= len(name) <= 40):
+            return False, "昵称需为 1-40 个字符"
+        db = await dawn_get_blog_db()
+        try:
+            await db.execute("UPDATE members SET name=? WHERE id=?", (name, int(member_id)))
+            await db.commit()
+            return True, "昵称已更新"
+        finally:
+            await db.close()
+
+    @staticmethod
     async def reset_password(member_id: int, new_password: str) -> bool:
         if len(new_password or "") < 6:
             return False

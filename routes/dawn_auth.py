@@ -26,6 +26,9 @@ DAWN_AUTH_EN = {
     "如果该邮箱已注册，重置链接已发送，1 小时内有效。": "If that email is registered, a reset link is on its way (valid for 1 hour).",
     "返回登录": "Back to sign in", "✅ 邮箱验证成功": "✅ Email verified",
     "链接无效或已过期": "Link invalid or expired", "返回首页": "Back to home",
+    "账号设置": "Account settings", "昵称": "Display name", "保存": "Save",
+    "登录邮箱：": "Signed in as: ", "修改密码": "Change password", "退出登录": "Sign out",
+    "✅ 昵称已更新": "✅ Display name updated",
 }
 
 
@@ -119,6 +122,37 @@ def dawn_setup(app):
         session.pop("member_id", None)
         session.pop("member_name", None)
         return RedirectResponse("/")
+
+    @app.get("/account")
+    async def account_page(request, session, notice: str = "", error: str = ""):
+        at = lambda zh: _dawn_at(request, zh)
+        if not session.get("member_id"):
+            return RedirectResponse("/login?next=/account", status_code=303)
+        member = await DawnMemberService.get_member(session["member_id"])
+        if not member or not member.get("is_active"):
+            session.pop("member_id", None)
+            session.pop("member_name", None)
+            return RedirectResponse("/login", status_code=303)
+        fields = [
+            {"label": at("昵称"), "name": "name", "type": "text",
+             "value": member.get("name") or "", "required": True, "maxlength": 40},
+        ]
+        tips = [
+            {"text": at("登录邮箱：") + member["email"], "link_text": at("修改密码"), "link_url": "/forgot-password"},
+            {"text": "", "link_text": at("退出登录"), "link_url": "/logout"},
+        ]
+        return _dawn_auth_page(request, session, at("账号设置"), fields, "/account",
+                               at("保存"), tips, notice or error)
+
+    @app.post("/account")
+    async def account_post(session, name: str = ""):
+        if not session.get("member_id"):
+            return RedirectResponse("/login?next=/account", status_code=303)
+        ok, msg = await DawnMemberService.update_name(session["member_id"], name)
+        if not ok:
+            return RedirectResponse(f"/account?error={msg}", status_code=303)
+        session["member_name"] = (name or "").strip()
+        return RedirectResponse("/account?notice=✅ 昵称已更新", status_code=303)
 
     @app.get("/forgot-password")
     async def forgot_page(request, session, sent: str = ""):

@@ -68,7 +68,7 @@
         {% if is_admin %}
         <a href="/dadmin/logout" class="text-[var(--faint)] hover:text-[var(--ink-2)] text-sm">{{ t('logout', '退出') }}</a>
         {% elif member_name %}
-        <span class="text-[var(--ink-2)] text-sm mr-4">👤 {{ member_name }}</span>
+        <a href="/account" class="text-[var(--ink-2)] hover:text-[var(--ink)] text-sm mr-4" title="{{ t('account', '账号设置') }}">👤 {{ member_name }}</a>
         <a href="/logout" class="text-[var(--faint)] hover:text-[var(--ink-2)] text-sm">{{ t('logout', '退出') }}</a>
         {% else %}
         <a href="/login" class="text-[var(--ink-2)] hover:text-[var(--ink)] text-sm font-medium mr-4">{{ t('login', '登录') }}</a>
@@ -100,7 +100,7 @@
           {% if is_admin %}
           <a href="/dadmin/logout" class="block py-2 text-sm text-[var(--muted)]">{{ t('logout', '退出') }}</a>
           {% elif member_name %}
-          <span class="block py-2 text-sm text-[var(--ink-2)]">👤 {{ member_name }}</span>
+          <a href="/account" class="block py-2 text-sm text-[var(--ink-2)]">👤 {{ member_name }}</a>
           <a href="/logout" class="block py-2 text-sm text-[var(--muted)]">{{ t('logout', '退出') }}</a>
           {% else %}
           <a href="/login" class="block py-2 text-sm text-[var(--ink-2)]">{{ t('login', '登录') }}</a>
