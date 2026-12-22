@@ -6,7 +6,7 @@
 # 发布同步插件：把文章一键推送到站外平台，全部后台配置：
 #   1. 微信公众号：AppID/AppSecret → 封面与正文图片转存微信素材 → 写入草稿箱
 #      （在公众号后台最终确认发布，符合平台规范）
-#   2. WordPress：站点地址 + 用户名 + 应用密码 → REST API 建草稿/发布
+#   2. 站点 API（WordPress 兼容）：站点地址 + 用户名 + 应用密码 → REST API 建草稿/发布
 #   3. 自定义 Webhook：POST JSON 到任意地址（企业微信/自建接口/IFTTT 等）
 # 每次推送记录到同步日志；未启用或配置不全的渠道在文章编辑页自动隐藏。
 
@@ -41,7 +41,7 @@ DAWN_PLUGIN = {
 
 DAWN_CHANNELS = {
     "wechat": "微信公众号",
-    "wordpress": "WordPress",
+    "wordpress": "站点 API",
     "webhook": "自定义 Webhook",
 }
 
@@ -270,7 +270,7 @@ async def _dawn_wechat_push(post: dict, cfg: dict) -> str:
     return f"已写入公众号草稿箱（media_id: {data.get('media_id', '')}），请到公众号后台确认发布"
 
 
-# ---------- WordPress ----------
+# ---------- 站点 API（WordPress 兼容） ----------
 
 def _dawn_wp_auth(cfg: dict) -> aiohttp.BasicAuth:
     return aiohttp.BasicAuth(cfg.get("wp_user", ""), cfg.get("wp_password", ""))
@@ -290,9 +290,9 @@ async def _dawn_wp_push(post: dict, cfg: dict) -> tuple[str, str]:
                              auth=_dawn_wp_auth(cfg)) as resp:
             if resp.status not in (200, 201):
                 detail = (await resp.text())[:200]
-                hint = "（检查站点地址、用户名和应用密码；应用密码在 WP 后台「用户 → 个人资料」生成）" \
+                hint = "（检查站点地址、用户名和应用密码；应用密码在对方站点后台生成）" \
                     if resp.status in (401, 403) else ""
-                raise RuntimeError(f"WordPress 返回 HTTP {resp.status}{hint}：{detail}")
+                raise RuntimeError(f"站点 API 返回 HTTP {resp.status}{hint}：{detail}")
             data = await resp.json()
     return data.get("link", ""), "draft" if body["status"] == "draft" else "published"
 
@@ -330,7 +330,7 @@ async def _dawn_push(channel: str, post: dict, cfg: dict) -> str:
     if channel == "wordpress":
         link, status = await _dawn_wp_push(post, cfg)
         note = "草稿" if status == "draft" else "已发布"
-        return f"已创建 WordPress {note}" + (f"：{link}" if link else "")
+        return f"已通过站点 API 创建{note}" + (f"：{link}" if link else "")
     if channel == "webhook":
         return f"Webhook 已送达：{await _dawn_hook_push(post, cfg)}"
     raise RuntimeError("未知渠道")
@@ -393,9 +393,9 @@ def _dawn_wechat_card(cfg: dict):
 def _dawn_wordpress_card(cfg: dict):
     status = cfg.get("wp_status") or "draft"
     return Div(
-        H3("WordPress", cls="text-white font-bold text-sm mb-1"),
-        P("适用于 WordPress 5.6+ 站点（含 Typecho 等兼容 REST API 的程序）。"
-          "在 WP 后台「用户 → 个人资料 → 应用密码」生成专用密码，不要使用登录密码。",
+        H3("站点 API（REST）", cls="text-white font-bold text-sm mb-1"),
+        P("适用于任何兼容标准 REST API 的站点程序（如 WordPress 5.6+、Typecho 等）。"
+          "在对方站点后台生成应用密码（WP：用户 → 个人资料 → 应用密码），不要使用登录密码。",
           cls="text-slate-500 text-xs mb-3"),
         Form(
             Div(Label("站点地址（如 https://example.com）", cls=DAWN_LABEL),
@@ -552,7 +552,7 @@ async def _dawn_admin_post_panel(post_id: int, post: dict):
     if not enabled:
         return Div(
             Span("📡 发布同步", cls="text-slate-400 text-sm font-bold mr-3"),
-            A("配置微信公众号 / WordPress / Webhook 后可一键同步文章 →",
+            A("配置微信公众号 / 站点 API / Webhook 后可一键同步文章 →",
               href="/dadmin/plugins/sync", cls="text-indigo-400 hover:text-indigo-300 text-xs"),
             cls="mt-6 p-4 rounded-2xl border border-slate-800 bg-slate-900/40"
         )
