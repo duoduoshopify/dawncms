@@ -190,6 +190,7 @@ async def robots_txt(container: AppContainer = Depends(get_container)):
 
 
 @router.get("/feed.xml")
+@router.get("/rss.xml")
 async def rss_feed(
     db: AsyncSession = Depends(get_db),
     container: AppContainer = Depends(get_container),

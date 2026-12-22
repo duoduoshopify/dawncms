@@ -11,6 +11,8 @@ import structlog
 def setup_logging(env: str = "development") -> None:
     level = logging.INFO if env == "production" else logging.DEBUG
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level)
+    for noisy in ("aiosqlite", "sqlalchemy.engine", "httpcore", "httpx", "multipart", "PIL"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
     processors: list = [
         structlog.contextvars.merge_contextvars,
