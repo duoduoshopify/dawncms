@@ -46,8 +46,8 @@ class Settings(BaseSettings):
     session_days: int = 7
     session_remember_days: int = 30
 
-    # Infrastructure adapters
-    database_url: str = "sqlite+aiosqlite:///./data/dawncms.db"
+    # Infrastructure adapters (PostgreSQL 16+ by default)
+    database_url: str = "postgresql+asyncpg://dawncms:dawncms@localhost:5432/dawncms"
     cache_url: str = "memory"
     storage_backend: str = "local"
 
@@ -68,6 +68,16 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_trailing_slash(cls, v: str) -> str:
         return v.rstrip("/")
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, v: str) -> str:
+        raw = (v or "").strip()
+        if raw.startswith("postgres://"):
+            return "postgresql+asyncpg://" + raw[len("postgres://"):]
+        if raw.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + raw[len("postgresql://"):]
+        return raw
 
     @property
     def site_host(self) -> str:

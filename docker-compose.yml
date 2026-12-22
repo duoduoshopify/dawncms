@@ -1,30 +1,42 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dawncms}
+      POSTGRES_USER: ${POSTGRES_USER:-dawncms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dawncms}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dawncms} -d ${POSTGRES_DB:-dawncms}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   dawncms:
     build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${DAWN_PORT:-5020}:5020"
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      DAWN_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dawncms}:${POSTGRES_PASSWORD:-dawncms}@postgres:5432/${POSTGRES_DB:-dawncms}
     volumes:
       - ./data:/app/data
       - ./themes:/app/themes
       - ./plugins:/app/plugins
     restart: unless-stopped
 
-  # Enterprise optional profile: docker compose --profile enterprise up -d
-  postgres:
-    image: postgres:16-alpine
-    profiles: ["enterprise"]
-    environment:
-      POSTGRES_DB: dawncms
-      POSTGRES_USER: dawncms
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dawncms_change_me}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-
+  # Enterprise optional cache: docker compose --profile enterprise up -d
   redis:
     image: redis:7-alpine
     profiles: ["enterprise"]
+    restart: unless-stopped
 
 volumes:
   pgdata:

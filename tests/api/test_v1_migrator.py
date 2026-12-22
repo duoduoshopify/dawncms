@@ -13,6 +13,7 @@ from dawncms.app import create_app
 from dawncms.core.config import Settings
 from dawncms.core.database import Database
 from dawncms.migrator.v1_import import import_v1_database
+from tests.conftest import get_test_database_url
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 REAL_V1_DB = Path("/var/www/blog_standalone/database/blog.db")
@@ -135,7 +136,7 @@ def test_v1_migrator_synthetic_idempotent_and_pbkdf2_upgrade(tmp_path: Path):
     v1_db = tmp_path / "v1_blog.db"
     _build_synthetic_v1_db(v1_db)
 
-    v2_url = f"sqlite+aiosqlite:///{tmp_path / 'v2.db'}"
+    v2_url = get_test_database_url(tmp_path, "v2.db")
     cfg = Settings(
         app_env="test",
         base_dir=tmp_path,
@@ -197,7 +198,7 @@ def test_v1_migrator_real_blog_db_readonly(tmp_path: Path):
     if not REAL_V1_DB.is_file():
         return
 
-    v2_url = f"sqlite+aiosqlite:///{tmp_path / 'v2_real.db'}"
+    v2_url = get_test_database_url(tmp_path, "v2_real.db")
     cfg = Settings(
         app_env="test",
         base_dir=tmp_path,

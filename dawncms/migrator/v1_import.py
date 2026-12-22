@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dawncms.core.config import Settings
@@ -556,3 +556,7 @@ async def _ensure_site(sess: AsyncSession, settings: Settings, site_id: int) -> 
             )
         )
         await sess.flush()
+        if sess.bind and sess.bind.dialect.name == "postgresql":
+            await sess.execute(
+                text("SELECT setval(pg_get_serial_sequence('sites', 'id'), COALESCE((SELECT MAX(id) FROM sites), 1))")
+            )

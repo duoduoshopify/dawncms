@@ -1,4 +1,4 @@
-"""Async SQLAlchemy 2.0 engine and session management (SQLite WAL + FK / PostgreSQL)."""
+"""Async SQLAlchemy 2.0 engine and session management (PostgreSQL default; SQLite fallback)."""
 
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ class Database:
     def __init__(self, database_url: str, echo: bool = False) -> None:
         self.database_url = database_url
         self.is_sqlite = database_url.startswith("sqlite")
+        self.is_postgres = database_url.startswith("postgresql")
 
         if self.is_sqlite and ":memory:" not in database_url:
             db_path = database_url.split("///", 1)[-1]
@@ -40,7 +41,14 @@ class Database:
 
         engine_kwargs: dict = {"echo": echo, "future": True}
         if not self.is_sqlite:
-            engine_kwargs.update({"pool_pre_ping": True, "pool_size": 10, "max_overflow": 20})
+            engine_kwargs.update(
+                {
+                    "pool_pre_ping": True,
+                    "pool_size": 10,
+                    "max_overflow": 20,
+                    "pool_recycle": 1800,
+                }
+            )
 
         self.engine: AsyncEngine = create_async_engine(database_url, **engine_kwargs)
 

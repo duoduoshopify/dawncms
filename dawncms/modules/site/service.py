@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import secrets
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dawncms.core.cache import CacheBackend
@@ -37,6 +37,10 @@ class SiteService:
             )
             self.db.add(site)
             await self.db.flush()
+            if self.db.bind and self.db.bind.dialect.name == "postgresql":
+                await self.db.execute(
+                    text("SELECT setval(pg_get_serial_sequence('sites', 'id'), COALESCE((SELECT MAX(id) FROM sites), 1))")
+                )
 
         existing_nav = (await self.db.execute(select(NavLink.id).where(NavLink.site_id == 1).limit(1))).first()
         if not existing_nav:
