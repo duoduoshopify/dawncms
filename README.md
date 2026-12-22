@@ -12,6 +12,7 @@ DawnCMS 独立博客系统（FastHTML + SQLite），可直接部署为任何网�
 - **后台**（`/dadmin`，用户名 + 密码登录，可在「站点 → 安全」改用户名/密码并启用 TOTP 两步验证，前台无入口需手动输地址，旧 `/admin` 已 404）：文章 CRUD + Markdown 编辑器（实时预览 / slug 生成 / 历史版本恢复 / 发布下架）、分类管理、媒体库（上传自动转 WebP + 缩略图 / 引用统计）
 - **SEO**：URL 结构 `/blog/{分类slug}/{文章slug}`、slug 变更自动 301 重定向（`post_slug_redirects`）、canonical、OG/Twitter meta
 - **自动本地化**：正文中粘贴的远程图片 URL 在保存时自动下载并转 WebP 存到本地
+- **插件**：多语言（AI 翻译整站）、AI 助手（摘要/关键词/Slug/标签 + 主题配置建议）、发布同步（微信公众号草稿箱 / WordPress / 自定义 Webhook）、SEO·GEO、访问日志分析、数据导出，均可在后台启停
 
 ## 快速开始
 

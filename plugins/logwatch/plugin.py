@@ -41,6 +41,13 @@ _DAWN_DB = Path(__file__).resolve().parent.parent.parent / "database" / "logwatc
 # 不参与日志记录的前缀（静态资产/主题资产）
 _DAWN_SKIP_PREFIXES = ("/static/", "/theme-assets/")
 
+
+def _dawn_is_local_ip(ip: str) -> bool:
+    """内网/回环地址永不自动封禁（本机健康检查、反向代理、内网管理）"""
+    return (ip in ("127.0.0.1", "::1", "localhost")
+            or ip.startswith(("10.", "192.168.", "169.254.", "fc", "fd"))
+            or any(ip.startswith(f"172.{i}.") for i in range(16, 32)))
+
 # 蜘蛛 UA 指纹：子串(小写) -> (名称, 类别)
 _DAWN_SPIDERS = {
     "googlebot": ("Googlebot", "搜索引擎"),
@@ -75,7 +82,7 @@ _DAWN_SPIDERS = {
 
 # 恶意路径探测指纹（小写子串）
 _DAWN_PROBE_PATTERNS = (
-    ".env", ".git/", "wp-login", "wp-admin", "wp-content", "wordpress", "xmlrpc",
+    ".env", ".git/", "wp-login", "wp-admin", "wp-content", "xmlrpc",
     "phpmyadmin", "adminer", ".php", ".asp", ".jsp", "cgi-bin", "/etc/passwd",
     "eval(", "../", ".bak", ".sql", ".zip", "/vendor/", "boaform", "hudson",
     "actuator", "/shell", "config.json", ".well-known/change-password",
@@ -199,7 +206,8 @@ def _dawn_log_request(ip, method, path, status, ms, ua, referer, spider, flag) -
             "INSERT INTO watchlist(ip, reason, hits, last_seen) VALUES(?,?,1,?) "
             "ON CONFLICT(ip) DO UPDATE SET reason=excluded.reason, hits=hits+1, last_seen=excluded.last_seen",
             (ip, reason, now))
-        if cfg["auto_block"] == "1" or (cfg["block_probes"] == "1" and flag):
+        if not _dawn_is_local_ip(ip) and \
+                (cfg["auto_block"] == "1" or (cfg["block_probes"] == "1" and flag)):
             db.execute(
                 "INSERT OR IGNORE INTO blocklist(ip, reason, auto, created_at) VALUES(?,?,1,?)",
                 (ip, reason, now))
@@ -228,7 +236,8 @@ class DawnLogMiddleware(BaseHTTPMiddleware):
               or (request.client.host if request.client else "") or "?")
         ua = request.headers.get("user-agent", "")
         spider, _kind = _dawn_detect_spider(ua)
-        flag = _dawn_detect_probe(path)
+        # 后台路径受登录守卫保护，不参与探测识别（如 /dadmin/plugins/sync/config/wordpress）
+        flag = "" if path.startswith("/dadmin") else _dawn_detect_probe(path)
         if _dawn_is_blocked(ip):
             _dawn_log_request(ip, request.method, path, 403, 0, ua,
                               request.headers.get("referer", ""), spider, "已封禁IP访问")
