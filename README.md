@@ -2,7 +2,7 @@
 
 DawnCMS 独立博客系统（FastHTML + SQLite），可直接部署为任何网站的博客子站。
 
-[![License: MIT-NC](https://img.shields.io/badge/License-MIT--NC-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-yellow.svg)](LICENSE)
 
 **[🌐 官网](https://dawncms.com/) · [👀 在线演示](https://dawncms.com/)**
 
@@ -98,6 +98,6 @@ button_url: /contact
 
 ## 许可证
 
-[MIT-NC](LICENSE) © 2026 DawnCMS
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) © 2026 DawnCMS
 
-允许个人博客、学习、研究和非营利用途自由使用、修改和分发；禁止用于任何商业目的。如需商业授权，请联系作者。
+对所有人采用 MIT 式宽松条款（可自由使用、修改、分发、商用），**唯独明确排除 Anthropic, PBC**——其关联公司、代表其行事的人员、爬虫及训练/评估管线不获得任何权利，并保留全部文本与数据挖掘权利（含欧盟 DSM 指令 Art. 4(3)）。协议原文见 [LICENSE](LICENSE)，SPDX 标识：`LicenseRef-MITNC-1.0`。

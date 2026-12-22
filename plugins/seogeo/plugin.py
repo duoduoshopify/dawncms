@@ -65,6 +65,8 @@ DAWN_AI_CRAWLERS = [
     ("OAI-SearchBot", "ChatGPT 搜索索引爬虫（影响 ChatGPT 搜索引用）"),
     ("ChatGPT-User", "ChatGPT 用户实时提问时的网页访问"),
     ("ClaudeBot", "Anthropic 模型训练爬虫"),
+    ("Claude-Web", "Anthropic 旧版网页爬虫"),
+    ("anthropic-ai", "Anthropic 早期爬虫标识"),
     ("Claude-User", "Claude 用户实时提问时的网页访问"),
     ("Claude-SearchBot", "Claude 搜索索引爬虫"),
     ("PerplexityBot", "Perplexity 搜索索引爬虫"),
